@@ -22,7 +22,7 @@
 
 ## ✨ Features
 
-- **Stream movies & series** — Powered by [KKPhim API](https://phimapi.com) with multiple server sources
+- **Stream movies & series** — Pluggable movie sources (switch from the header) with multiple server sources
 - **Watch Together** — Real-time synchronized viewing with friends via Firebase (chat, reactions, playback sync)
 - **Bilingual UI** — Full Vietnamese & English support with hot-switchable translations (JSON-based i18n)
 - **Adaptive player** — HLS streaming, Picture-in-Picture, keyboard shortcuts, playback speed, theater mode
@@ -50,7 +50,7 @@
 | **Icons** | [Lucide](https://lucide.dev/) |
 | **Fonts** | Outfit, Inter, JetBrains Mono, Be Vietnam Pro |
 | **Package** | [pnpm](https://pnpm.io/) |
-| **Data source** | [KKPhim API](https://phimapi.com) |
+| **Data sources** | Pluggable providers (`lib/providers/`) |
 | **Anime metadata** | [AniList GraphQL API](https://docs.anilist.co/) |
 | **Real-time** | [Firebase Realtime Database](https://firebase.google.com/) (Watch Party) |
 | **OG Images** | [`@vercel/og`](https://vercel.com/docs/functions/edge-functions/og-image-generation) (Edge) |
@@ -79,7 +79,8 @@ konnns-cinema/
 │   ├── locales/            # i18n JSON files (vi.json, en.json)
 │   ├── stores/             # Zustand stores (favorites, history, preferences, watch party)
 │   ├── watchParty/         # Firebase RTDB types, constants, room code utils
-│   ├── api.ts              # KKPhim API client
+│   ├── api.ts              # Client data layer (talks to /api/c only)
+│   ├── providers/          # Server-side movie sources (KKPhim, VSMOV, ...)
 │   ├── anime.ts            # AniList GraphQL API client
 │   ├── constants.ts        # White-label config (SITE_CONFIG, SEO_CONFIG)
 │   ├── og-image.tsx         # OG image generator (ticket-style)
@@ -111,7 +112,7 @@ pnpm dev
 ```
 
 Open [http://localhost:3000](http://localhost:3000) in your browser.  
-The app uses the public KKPhim API by default — no API keys required.
+The app uses public movie sources by default — no API keys required. Source config is server-only (see `.env.example`).
 
 ### Build for Production
 

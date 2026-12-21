@@ -2,11 +2,12 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { User, UserPen, LogIn, LogOut } from 'lucide-react';
+import { User, UserPen, LogIn, LogOut, Heart, History, Settings, Languages } from 'lucide-react';
 import { useAuth } from '@/hooks/useAuth';
 import { useWatchParty } from '@/hooks/useWatchParty';
 import { useWatchPartyStore } from '@/lib/stores/useWatchPartyStore';
 import { useLanguage } from '@/hooks/useLanguage';
+import { useSettingsModalStore } from '@/lib/stores/useSettingsModalStore';
 import NicknamePrompt from '@/components/watchparty/NicknamePrompt';
 
 // Single entry point for both concerns at once: at a glance, whether you're
@@ -15,7 +16,8 @@ import NicknamePrompt from '@/components/watchparty/NicknamePrompt';
 // Party nickname, which otherwise only surfaces mid-flow when creating or
 // joining a room.
 export default function UserMenu() {
-  const { t } = useLanguage();
+  const { t, language, setLanguage } = useLanguage();
+  const openSettings = useSettingsModalStore((s) => s.openSettings);
   const { user, signOutUser } = useAuth();
   const party = useWatchParty();
   const nickname = useWatchPartyStore((s) => s.nickname);
@@ -50,7 +52,7 @@ export default function UserMenu() {
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute right-0 top-full mt-3 w-56 bg-zinc-950 border border-zinc-800 z-50 shadow-2xl">
+          <div className="absolute right-0 top-full mt-3 w-60 bg-zinc-950 border border-zinc-800 z-50 shadow-2xl">
             <div className="p-3 border-b border-zinc-900">
               {isSignedIn ? (
                 <>
@@ -60,6 +62,37 @@ export default function UserMenu() {
               ) : (
                 <p className="text-[10px] text-zinc-500">{t('auth.not_signed_in')}</p>
               )}
+            </div>
+
+            <div className="py-1 border-b border-zinc-900">
+              <Link
+                href="/favorites"
+                onClick={() => setOpen(false)}
+                className="w-full flex items-center gap-2 px-3 py-2.5 text-xs text-zinc-300 hover:bg-zinc-900 hover:text-white"
+              >
+                <Heart size={13} className="shrink-0" /> {t('nav.favorites')}
+              </Link>
+              <Link
+                href="/history"
+                onClick={() => setOpen(false)}
+                className="w-full flex items-center gap-2 px-3 py-2.5 text-xs text-zinc-300 hover:bg-zinc-900 hover:text-white"
+              >
+                <History size={13} className="shrink-0" /> {t('nav.history')}
+              </Link>
+              <button
+                onClick={() => { setLanguage(language === 'vi' ? 'en' : 'vi'); }}
+                className="w-full flex items-center gap-2 px-3 py-2.5 text-xs text-zinc-300 hover:bg-zinc-900 hover:text-white cursor-pointer text-left"
+              >
+                <Languages size={13} className="shrink-0" />
+                <span className="flex-1">{t('settings.language_label')}</span>
+                <span className="font-mono font-bold uppercase text-[10px] text-[#E2B646]">{language}</span>
+              </button>
+              <button
+                onClick={() => { openSettings(); setOpen(false); }}
+                className="w-full flex items-center gap-2 px-3 py-2.5 text-xs text-zinc-300 hover:bg-zinc-900 hover:text-white cursor-pointer text-left"
+              >
+                <Settings size={13} className="shrink-0" /> {t('nav.settings')}
+              </button>
             </div>
 
             <button

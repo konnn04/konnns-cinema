@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
-import { api } from '@/lib/api';
+import { cookies } from 'next/headers';
+import { getMovieDetailServer } from '@/lib/providers/service';
+import { SOURCE_COOKIE } from '@/lib/providers/registry';
 import { SITE_CONFIG } from '@/lib/constants';
 
 interface LayoutProps {
@@ -11,7 +13,8 @@ export async function generateMetadata({ params }: LayoutProps): Promise<Metadat
   const { slug } = await params;
 
   try {
-    const res = await api.getMovieDetail(slug);
+    const source = (await cookies()).get(SOURCE_COOKIE)?.value;
+    const res = await getMovieDetailServer(slug, source);
     if (!res.status || !res.movie) {
       return { title: SITE_CONFIG.name };
     }

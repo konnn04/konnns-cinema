@@ -11,6 +11,19 @@ function getCorsHeaders(): Record<string, string> {
   };
 }
 
+// Refuse to be used as a gateway into private networks (SSRF).
+function isBlockedHost(hostname: string): boolean {
+  const h = hostname.toLowerCase();
+  if (h === 'localhost' || h.endsWith('.localhost') || h.endsWith('.local') || h.endsWith('.internal')) return true;
+  if (h.includes(':')) return true; // IPv6 literals
+  const m = h.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (m) {
+    const [a, b] = [Number(m[1]), Number(m[2])];
+    if (a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168)) return true;
+  }
+  return false;
+}
+
 export async function OPTIONS() {
   return new NextResponse(null, {
     status: 204,
@@ -31,6 +44,9 @@ export async function GET(request: NextRequest) {
 
   try {
     const targetParsed = new URL(targetUrl);
+    if (!/^https?:$/.test(targetParsed.protocol) || isBlockedHost(targetParsed.hostname)) {
+      return new NextResponse('Forbidden target', { status: 403, headers: getCorsHeaders() });
+    }
     const origin = targetParsed.origin;
 
     const requestOrigin = new URL(request.url).origin;

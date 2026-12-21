@@ -5,12 +5,14 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Home, Compass, Search, History, Heart, Settings } from 'lucide-react';
 import { useLanguage } from '@/hooks/useLanguage';
+import { useSettingsModalStore } from '@/lib/stores/useSettingsModalStore';
 import MobileBrowseSheet from './MobileBrowseSheet';
 
 export default function MobileNav() {
   const pathname = usePathname();
   const { t } = useLanguage();
   const [showBrowse, setShowBrowse] = useState(false);
+  const openSettings = useSettingsModalStore((s) => s.openSettings);
 
   const navItems = [
     {
@@ -41,7 +43,7 @@ export default function MobileNav() {
     {
       label: t('nav.settings'),
       icon: Settings,
-      path: '/settings',
+      onClick: openSettings,
     },
   ];
 

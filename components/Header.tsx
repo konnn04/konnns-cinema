@@ -2,11 +2,10 @@
 
 import { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
-import { Heart, History, Settings } from 'lucide-react';
 import DesktopNav from './header/DesktopNav';
 import SearchBox from './header/SearchBox';
 import NotificationsBell from './header/NotificationsBell';
-import LanguageToggle from './header/LanguageToggle';
+import SourceSwitcher from './header/SourceSwitcher';
 import UserMenu from './header/UserMenu';
 import Image from 'next/image';
 
@@ -41,26 +40,14 @@ function HeaderContent() {
         <DesktopNav />
 
         {}
-        <div className="flex items-center space-x-2 sm:space-x-4 flex-none">
+        <div className="flex items-center space-x-3 sm:space-x-4 flex-none">
           <SearchBox />
-
-          <Link href="/favorites" className="hidden md:flex text-zinc-400 hover:text-[#E2B646] transition-colors" title="Favorites">
-            <Heart size={16} />
-          </Link>
-
-          <Link href="/history" className="hidden sm:flex text-zinc-400 hover:text-[#E2B646] transition-colors relative" title="Watch History">
-            <History size={16} />
-          </Link>
 
           <NotificationsBell />
 
-          <LanguageToggle />
+          <SourceSwitcher />
 
           <UserMenu />
-
-          <Link href="/settings" className="hidden sm:flex text-zinc-400 hover:text-white transition-colors" title="Settings">
-            <Settings size={16} />
-          </Link>
         </div>
       </div>
     </header>

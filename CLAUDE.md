@@ -5,8 +5,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Project
 
 Konnn's Cinema — a Next.js 16 (App Router, Turbopack, React 19, TypeScript) movie streaming
-frontend. It has no backend/database of its own: all catalog data comes from the public KKPhim
-API (`phimapi.com`), anime metadata is enriched from AniList's GraphQL API, and Watch Together
+frontend. It has no backend/database of its own: catalog data comes from pluggable movie sources
+(KKPhim, VSMOV; see "Data layer"), anime metadata is enriched from AniList's GraphQL API, and Watch Together
 real-time sync uses Firebase (Realtime Database + Auth). Built for research/demo purposes — see
 the Disclaimer in README.md.
 
@@ -34,10 +34,13 @@ TS errors, manually verify in a browser, add any new UI strings to **both**
 ## Environment
 
 Copy `.env.example` to `.env`. Nothing is required to run locally — the app works against the
-public KKPhim API with all values empty/default. Notable vars:
+public sources with all values empty/default. Notable vars:
 
-- `NEXT_PUBLIC_API_BASE_URL` / `NEXT_PUBLIC_IMAGE_CDN_URL` — swap the KKPhim API/CDN mirror.
+- `DEFAULT_API_SOURCE`, `KKPHIM_API_BASE`, `KKPHIM_IMAGE_BASE`, `VSMOV_API_BASE`, `VSMOV_IMAGE_BASE` —
+  server-only source config (never `NEXT_PUBLIC_`). The old `NEXT_PUBLIC_API_BASE_URL` /
+  `NEXT_PUBLIC_IMAGE_CDN_URL` are still read as KKPhim fallbacks but shouldn't be used anymore.
 - `PASSWORD` — enables a site-wide password gate when set (see below); unset = gate disabled.
+- `PASSWORD_TTL_DAYS` — login lifetime in days (default 30).
 - `NEXT_PUBLIC_FIREBASE_*` — needed only for Watch Together and cross-device sync; the rest of
   the app works without them.
 
@@ -94,13 +97,24 @@ Gotcha: this TS setup can reject a plain `Uint8Array` where `BufferSource` is ex
 `crypto.subtle.decrypt`'s `iv`) with a `Uint8Array<ArrayBufferLike>` not assignable error — cast
 with `as BufferSource` at the call site rather than reshaping the surrounding types.
 
-### Data layer
+### Data layer (pluggable sources, upstream hidden from the browser)
 
-`lib/api.ts` is the only KKPhim API client — typed request/response shapes for movie
-lists/detail/search, plus `resolveImageUrl()` which normalizes the API's inconsistent
-relative/absolute poster/thumbnail paths against the CDN base. `lib/anime.ts` separately queries
-AniList by `origin_name` to enrich `type: 'hoathinh'` (anime) titles with episode counts,
-scores, studios, and airing schedules — it's a best-effort join, not part of the KKPhim response.
+The browser never talks to a movie API. `lib/api.ts` (client) calls our own `/api/c?o=<op>&s=<source>&a=<json>`
+(`app/api/c/route.ts`), which dispatches through `lib/providers/service.ts` to a provider. Posters are
+rewritten to `/api/img?u=<opaque>` (allowlisted host check + redirect re-check in `app/api/img/route.ts`).
+This is obfuscation of source endpoints/hosts, not access control — the site gate is the access control.
+
+- `lib/providers/types.ts` — shared types + the `MovieProvider` contract (the only provider file safe for client code).
+- `lib/providers/base.ts` — `BaseProvider`: fetch w/ timeout, URL/pagination/item/detail normalisation.
+- `kkphim.ts`, `vsmov.ts` — the sources. VSMOV quirks are documented in its header (flat list shape, anime = genre
+  `hoat-hinh`, filters only via `/the-loai|/quoc-gia|/nam`, no years list, only `link_embed` so the HLS URL is derived
+  and routed through `/api/proxy/hls`).
+- `registry.ts` — **add a source = write a subclass + add it to `PROVIDERS`**. The header switcher lists it automatically.
+- Selected source lives in the `cinema_source` cookie (`lib/source.ts`); server components read it. Title lookups fall
+  back to the other sources when the selected one fails (slugs differ per source, so favourites may resolve via fallback).
+- Server components must use `getMovieDetailServer()` from `lib/providers/service.ts`, never `lib/api.ts`.
+
+`lib/anime.ts` separately queries AniList by `origin_name` to enrich anime titles — best-effort, not part of the source response.
 
 ### State
 
@@ -138,10 +152,13 @@ transport.
 `PASSWORD` disables it entirely; when set, unauthenticated requests get rewritten to
 `/access-denied` except `/access`, `/api/site-auth`, and known crawler user agents (regex allowlist
 in `proxy.ts`, so link-preview unfurling keeps working). Auth is a signed cookie
-(HMAC over a password-derived secret, not the raw password) with escalating rate-limit lockouts
+`<expiresAtMs>.<hmac>` (HMAC over a password-derived secret; expiry from `PASSWORD_TTL_DAYS` is inside the signed value so it is enforced server-side) with escalating rate-limit lockouts
 on repeated bad attempts.
 
 ### Cross-cutting bits
+
+- **Settings** are a modal (`components/settings/SettingsModal.tsx`, opened via `useSettingsModalStore`); `/settings` still
+  renders the same `SettingsPanel` for direct links.
 
 - **Toasts**: `lib/toast.tsx` is a plain module-level pub/sub (not React Context) — call
   `toast.success()/error()/warning()/info()` from anywhere, including outside components; the
@@ -152,7 +169,5 @@ on repeated bad attempts.
   place to change site name/tagline/SEO defaults.
 - **OG images**: `lib/og-image.tsx` + `app/api/og`, Edge-rendered ticket-style share images via
   `next/og`.
-- **Images**: `next.config.ts` restricts `next/image` remote patterns to `phimimg.com`,
-  `image.tmdb.org`, and `phimapi.com` — adding any other external image host requires updating
-  that allowlist. Build output mode is `standalone` (for self-hosting/Docker).
+- **Images**: served through `/api/img`; a new source's hosts go in its provider's `imageHosts`. Build output mode is `standalone` (for self-hosting/Docker).
 - Path alias `@/*` maps to the repo root (`tsconfig.json`).

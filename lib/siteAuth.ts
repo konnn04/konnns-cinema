@@ -4,7 +4,16 @@ export const GATE_ENTRY_PATH = '/access';
 export const GATE_API_PATH = '/api/site-auth';
 export const GATE_DENIED_PATH = '/access-denied';
 
-export const AUTH_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24;
+// How long a successful login stays valid. Set PASSWORD_TTL_DAYS in the env
+// (fractions allowed, e.g. 0.5 = 12h). Missing/invalid/<=0 -> 30 days.
+export const DEFAULT_PASSWORD_TTL_DAYS = 30;
+const MAX_PASSWORD_TTL_DAYS = 3650;
+
+export function getAuthTtlSeconds(): number {
+  const days = Number.parseFloat(process.env.PASSWORD_TTL_DAYS ?? '');
+  const valid = Number.isFinite(days) && days > 0 ? Math.min(days, MAX_PASSWORD_TTL_DAYS) : DEFAULT_PASSWORD_TTL_DAYS;
+  return Math.round(valid * 24 * 60 * 60);
+}
 export const RATE_LIMIT_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24;
 
 const RATE_LIMIT_TIERS = [
@@ -58,14 +67,22 @@ function gateSecret(password: string): string {
   return `konnns-cinema-site-gate:${password}`;
 }
 
-export async function createAuthCookieValue(password: string): Promise<string> {
-  return hmacHex(gateSecret(password), 'authorized');
+// Cookie format: "<expiresAtMs>.<hmac>". The expiry is inside the signed
+// payload, so it is enforced server-side (not just by the browser's Max-Age)
+// and cannot be extended by editing the cookie. Changing PASSWORD also
+// invalidates every existing session because the secret is derived from it.
+export async function createAuthCookieValue(password: string, expiresAtMs: number): Promise<string> {
+  const sig = await hmacHex(gateSecret(password), `authorized:${expiresAtMs}`);
+  return `${expiresAtMs}.${sig}`;
 }
 
 export async function verifyAuthCookieValue(password: string, value: string | undefined): Promise<boolean> {
   if (!value) return false;
-  const expected = await createAuthCookieValue(password);
-  return timingSafeEqual(value, expected);
+  const [expRaw, sig] = value.split('.');
+  const expiresAtMs = Number(expRaw);
+  if (!sig || !Number.isFinite(expiresAtMs) || expiresAtMs <= Date.now()) return false;
+  const expected = await hmacHex(gateSecret(password), `authorized:${expiresAtMs}`);
+  return timingSafeEqual(sig, expected);
 }
 
 export async function signRateLimitState(password: string, state: RateLimitState): Promise<string> {

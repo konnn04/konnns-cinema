@@ -17,11 +17,6 @@ export const SITE_CONFIG = {
   url: '',
   /** Copyright holder */
   copyright: `Konnn's Cinema`,
-  /** Data source attribution */
-  dataSource: {
-    name: 'KKPhim (phimapi.com)',
-    url: 'https://phimapi.com',
-  },
   /** Whether this is a guest-only (non-authenticated) viewer */
   isGuestViewer: true,
 } as const;

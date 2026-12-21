@@ -6,6 +6,7 @@ import {WatchPartyProvider} from '@/hooks/useWatchParty';
 import {TVModeProvider} from '@/hooks/use-tv';
 import BackToTop from '@/components/BackToTop';
 import ToastManager from '@/components/ToastManager';
+import SettingsModal from '@/components/settings/SettingsModal';
 import CloudSyncManager from '@/components/CloudSyncManager';
 import './globals.css'; 
 
@@ -71,6 +72,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
                 {children}
                 <BackToTop />
                 <ToastManager />
+                <SettingsModal />
               </WatchPartyProvider>
             </TVModeProvider>
           </AuthProvider>

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import {
-  AUTH_COOKIE_MAX_AGE_SECONDS, RATE_LIMIT_COOKIE, RATE_LIMIT_COOKIE_MAX_AGE_SECONDS,
-  SITE_AUTH_COOKIE, createAuthCookieValue, isGateEnabled, readRateLimitState, recordFailure,
+  RATE_LIMIT_COOKIE, RATE_LIMIT_COOKIE_MAX_AGE_SECONDS,
+  SITE_AUTH_COOKIE, createAuthCookieValue, getAuthTtlSeconds, isGateEnabled, readRateLimitState, recordFailure,
   remainingLockMs, signRateLimitState,
 } from '@/lib/siteAuth';
 
@@ -32,9 +32,10 @@ export async function POST(request: NextRequest) {
   }
 
   if (code === password) {
+    const ttlSeconds = getAuthTtlSeconds();
     const response = NextResponse.json({ ok: true });
-    response.cookies.set(SITE_AUTH_COOKIE, await createAuthCookieValue(password), {
-      httpOnly: true, sameSite: 'lax', secure: isProd, maxAge: AUTH_COOKIE_MAX_AGE_SECONDS, path: '/',
+    response.cookies.set(SITE_AUTH_COOKIE, await createAuthCookieValue(password, Date.now() + ttlSeconds * 1000), {
+      httpOnly: true, sameSite: 'lax', secure: isProd, maxAge: ttlSeconds, path: '/',
     });
     response.cookies.set(RATE_LIMIT_COOKIE, '', { maxAge: 0, path: '/' });
     return response;
